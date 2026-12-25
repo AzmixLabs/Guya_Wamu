@@ -1049,7 +1049,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 <div class="panel" id="panel">
   <div class="phead" id="phead">
-    <span class="dot"></span><div><h1>Woongarra Coast</h1><div class="sub">Great Sandy MP · Zones + Depths · <span style="opacity:.8">build 2026.12.26d</span></div></div>
+    <span class="dot"></span><div><h1>Woongarra Coast</h1><div class="sub">Great Sandy MP · Zones + Depths · <span style="opacity:.8">build 2026.12.26e</span></div></div>
     <button class="collapse" id="collapse">–</button>
   </div>
   <div class="panel-body">
@@ -1088,7 +1088,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       <label class="toggle" style="margin-top:8px"><input type="checkbox" id="sp-toggle" checked><span>Show spots <span id="sp-count" class="dp-count">0</span></span></label>
       <label class="toggle" style="margin-top:6px"><input type="checkbox" id="sp-lock"><span>🔓 Unlock pins to drag</span></label>
       <div class="pf-row">Logging as <span class="pf-chip" id="pf-chip" role="button" tabindex="0"></span></div>
-      <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5b7280;letter-spacing:.5px">build 2026.12.26d</div>
+      <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5b7280;letter-spacing:.5px">build 2026.12.26e</div>
       <div class="dp-actions" style="margin-top:8px"><button class="dp-btn" id="sp-wind">🌬 Wind check vs spots</button></div>
       <div id="sp-wind-out" style="font-size:10.5px;color:var(--ink-dim);margin-top:6px;line-height:1.4"></div>
       <div id="sp-species" class="sp-species" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px"></div>
@@ -3985,9 +3985,11 @@ renderContours();
   if(!el){el=document.createElement('div');el.id='hov-depth';
     el.style.cssText="position:fixed;display:none;pointer-events:none;z-index:1200;background:rgba(10,18,32,.92);color:#cfe8ff;font-family:'IBM Plex Mono',monospace;font-size:11.5px;padding:4px 8px;border-radius:6px;border:1px solid rgba(120,170,220,.35)";
     document.body.appendChild(el);}
-  let last=0;
+  /* Q5 (build 2026.12.26e): a tap is followed by a synthetic mousemove, which left the chip stuck on phones. Pointer events name the real input first. */
+  let last=0,touch=false;
+  ['pointerdown','pointermove'].forEach(function(t){window.addEventListener(t,function(ev){touch=ev.pointerType==='touch'||ev.pointerType==='pen';if(touch)el.style.display='none';},true);});
   map.on('mousemove',function(e){
-    if(!shadeOn){el.style.display='none';return;}
+    if(touch||!shadeOn){el.style.display='none';return;}
     const now=Date.now();if(now-last<80)return;last=now;
     let r=null,inZ=false;
     try{inZ=inWaterFast(shadeMaskFeats(),e.latlng.lat,e.latlng.lng);
