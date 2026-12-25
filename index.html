@@ -1049,7 +1049,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 <div class="panel" id="panel">
   <div class="phead" id="phead">
-    <span class="dot"></span><div><h1>Woongarra Coast</h1><div class="sub">Great Sandy MP · Zones + Depths · <span style="opacity:.8">build 2026.12.26e</span></div></div>
+    <span class="dot"></span><div><h1>Woongarra Coast</h1><div class="sub">Great Sandy MP · Zones + Depths · <span style="opacity:.8">build 2026.12.26f</span></div></div>
     <button class="collapse" id="collapse">–</button>
   </div>
   <div class="panel-body">
@@ -1088,7 +1088,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       <label class="toggle" style="margin-top:8px"><input type="checkbox" id="sp-toggle" checked><span>Show spots <span id="sp-count" class="dp-count">0</span></span></label>
       <label class="toggle" style="margin-top:6px"><input type="checkbox" id="sp-lock"><span>🔓 Unlock pins to drag</span></label>
       <div class="pf-row">Logging as <span class="pf-chip" id="pf-chip" role="button" tabindex="0"></span></div>
-      <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5b7280;letter-spacing:.5px">build 2026.12.26e</div>
+      <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5b7280;letter-spacing:.5px">build 2026.12.26f</div>
       <div class="dp-actions" style="margin-top:8px"><button class="dp-btn" id="sp-wind">🌬 Wind check vs spots</button></div>
       <div id="sp-wind-out" style="font-size:10.5px;color:var(--ink-dim);margin-top:6px;line-height:1.4"></div>
       <div id="sp-species" class="sp-species" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px"></div>
@@ -1185,7 +1185,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       <div class="dp-list" id="imp-ds-list" style="margin-top:8px"></div>
       <div class="dp-actions" style="margin-top:8px"><button class="dp-btn" id="imp-undo" style="display:none">↩ Undo last replace/merge/remove</button><button class="dp-btn" id="imp-clear">Clear ALL regions</button></div>
     </div>
-    <div class="blk"><div class="lbl">Zone legend (2024 plan)</div><div class="legend" id="legend"></div></div>
+    <div class="blk"><div class="lbl">Zone legend</div><div class="legend" id="legend"></div></div>
     <div class="blk"><div class="lbl">Safety — crocodiles</div>
       <div class="note" style="margin-top:0">Bargara sits <b>south of Queensland's formal croc-country management area</b> (it starts around the Boyne River near Gladstone), but vagrant crocodiles have been recorded further south — especially in rivers and creeks after floods. No natural waterway can be assumed crocodile-free.
         <div class="links" style="margin-top:6px"><a href="https://www.qld.gov.au/environment/plants-animals/animals/living-with/crocodiles/crocodile-sightings/crocodile-sightings-dashboard" target="_blank" rel="noopener">Recent sightings (last 30 days) — QLD Gov dashboard</a></div>
@@ -1198,7 +1198,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     <div class="blk">
       <div class="note"><b>Not legal advice.</b> Boundaries are simplified and <b>not authoritative</b>. You confirm every spot's zone yourself before fishing.
         <div class="links"><a href="https://www.qld.gov.au/environment/coasts-waterways/marine-parks/zoning/great-sandy-marine-park" target="_blank" rel="noopener">Official zoning ↗</a><a href="https://parks.qld.gov.au/parks/great-sandy-marine/management-and-zoning/app-and-maps" target="_blank" rel="noopener">Maps & app ↗</a></div>
-        <div class="offnote"><b>Offline:</b> file, zones, measure & depth points work with no internet; depth points save in this browser. Map imagery streams (needs a connection). Depths are your own Navionics readings, not their chart data.</div>
+        <div class="offnote"><b>Offline:</b> file, zones, measure & depth points work with no internet; depth points save in this browser. Map imagery streams (needs a connection). Depths come from survey files you have imported and from points and lines you have added. Not for navigation.</div>
         <div class="links" style="margin-top:6px"><a href="storage_check.html">Storage check (temporary)</a></div>
       </div>
       <button class="homebtn" id="home">⌖ Recentre on Redcliffe</button>
@@ -1274,7 +1274,7 @@ const CachedTiles=L.TileLayer.extend({
     }).catch(()=>{img.src=url;});
     return img;}
 });
-const sat=new CachedTiles('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,crossOrigin:true,attribution:'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community · cached offline'});
+const sat=new CachedTiles('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,crossOrigin:true,attribution:'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community'});
 const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:21,maxNativeZoom:19,attribution:'© OpenStreetMap contributors'});
 const nsw=L.tileLayer('https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:20,attribution:'NSW Imagery © Department of Customer Service 2020 (CC BY 4.0)'});
 /* B1 (build 2026.11.15h): region-aware default imagery. Until the user taps a base-layer button, the base follows the map centre: Queensland -> the QLD aerial layer; New South Wales (land, or its coastal waters box) -> NSW Imagery; anywhere else -> Esri World Imagery. A tap on a base button is an explicit choice and stands for the rest of the session (baseExplicit); nothing is stored. BASE_REGIONS: qld = the official Queensland state border (QLD AdminBoundariesFramework layer 201) simplified to 600 m and closed offshore; nsw = the dissolve of the 141 official NSW counties (NSW_Administrative_Boundaries layer 3) simplified to 600 m, with the ACT as a hole; nswSea = [W,S,E,N]. These shapes choose a picture layer only: they are not legal boundaries and nothing zone-related reads them. */
