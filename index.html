@@ -1049,7 +1049,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 <div class="panel" id="panel">
   <div class="phead" id="phead">
-    <span class="dot"></span><div><h1>Woongarra Coast</h1><div class="sub">Great Sandy MP · Zones + Depths · <span style="opacity:.8">build 2026.11.16k</span></div></div>
+    <span class="dot"></span><div><h1>Woongarra Coast</h1><div class="sub">Great Sandy MP · Zones + Depths · <span style="opacity:.8">build 2026.12.26a</span></div></div>
     <button class="collapse" id="collapse">–</button>
   </div>
   <div class="panel-body">
@@ -1088,7 +1088,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       <label class="toggle" style="margin-top:8px"><input type="checkbox" id="sp-toggle" checked><span>Show spots <span id="sp-count" class="dp-count">0</span></span></label>
       <label class="toggle" style="margin-top:6px"><input type="checkbox" id="sp-lock"><span>🔓 Unlock pins to drag</span></label>
       <div class="pf-row">Logging as <span class="pf-chip" id="pf-chip" role="button" tabindex="0"></span></div>
-      <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5b7280;letter-spacing:.5px">build 2026.11.16k</div>
+      <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5b7280;letter-spacing:.5px">build 2026.12.26a</div>
       <div class="dp-actions" style="margin-top:8px"><button class="dp-btn" id="sp-wind">🌬 Wind check vs spots</button></div>
       <div id="sp-wind-out" style="font-size:10.5px;color:var(--ink-dim);margin-top:6px;line-height:1.4"></div>
       <div id="sp-species" class="sp-species" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px"></div>
@@ -1258,7 +1258,8 @@ function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(TILE_DB
   r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('tiles'))db.createObjectStore('tiles');};
   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 function idbGet(key){return idbOpen().then(db=>new Promise((res,rej)=>{const t=db.transaction('tiles','readonly').objectStore('tiles').get(key);t.onsuccess=()=>res(t.result||null);t.onerror=()=>rej(t.error);})).catch(()=>null);}
-function idbPut(key,blob){return idbOpen().then(db=>new Promise((res)=>{const t=db.transaction('tiles','readwrite').objectStore('tiles').put(blob,key);t.onsuccess=()=>res(true);t.onerror=()=>res(false);})).catch(()=>false);}
+/* Q1 (build 2026.12.26a): true only when the TRANSACTION completes. A put request can succeed and the transaction still abort (quota at commit). */
+function idbPut(key,blob){return idbOpen().then(db=>new Promise((res)=>{const x=db.transaction('tiles','readwrite');x.oncomplete=()=>res(true);x.onerror=()=>res(false);x.onabort=()=>res(false);x.objectStore('tiles').put(blob,key);})).catch(()=>false);}
 function idbCount(){return idbOpen().then(db=>new Promise((res)=>{const t=db.transaction('tiles','readonly').objectStore('tiles').count();t.onsuccess=()=>res(t.result||0);t.onerror=()=>res(0);})).catch(()=>0);}
 function idbClear(){return idbOpen().then(db=>new Promise((res)=>{const t=db.transaction('tiles','readwrite').objectStore('tiles').clear();t.onsuccess=()=>res(true);t.onerror=()=>res(false);})).catch(()=>false);}
 function idbKeys(){return idbOpen().then(db=>new Promise((res)=>{const t=db.transaction('tiles','readonly').objectStore('tiles').getAllKeys();t.onsuccess=()=>res(t.result||[]);t.onerror=()=>res([]);})).catch(()=>[]);}
@@ -4256,21 +4257,27 @@ renderContours();
 async function saveViewOffline(o){
   const c0=map.getCenter(),reg=baseRegion(c0.lat,c0.lng);if(reg!=='qld'){o.textContent='Offline save is available for Queensland imagery only.';return;}
   if(!navigator.onLine){o.innerHTML='<span style="color:#ffc04d">You\u2019re offline. Connect to save tiles for later.</span>';return;}
-  const b=map.getBounds(),z0=Math.min(19,Math.max(13,Math.round(map.getZoom()))),zMax=Math.min(19,z0+2),queue=[];
+  const b=map.getBounds(),z0=Math.min(19,Math.max(13,Math.round(map.getZoom()))),zMax=Math.min(19,z0+2),zNow=Math.round(map.getZoom()),queue=[];
   for(let z=z0;z<=zMax;z++){const nw=map.project(b.getNorthWest(),z).divideBy(256).floor(),se=map.project(b.getSouthEast(),z).divideBy(256).floor();
     for(let x=nw.x;x<=se.x;x++)for(let y=nw.y;y<=se.y;y++)queue.push({z:z,x:x,y:y});}
   const total=queue.length;
   if(!total){o.textContent='Nothing to save here.';return;}
   if(total>1500){o.innerHTML='<span style="color:#ffc04d">That area is large ('+total+' tiles). Zoom in a little and save it in pieces.</span>';return;}
-  o.textContent='Saving '+total+' tiles\u2026 keep this screen open.';let done=0,fail=0,idx=0;
+  o.textContent='Saving '+total+' tiles\u2026 keep this screen open.';let done=0,fail=0,refused=0,idx=0;
   const tpl='https://spatial-img.information.qld.gov.au/arcgis/rest/services/Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/';
   async function one(t){const key='qld:'+t.z+'/'+t.x+'/'+t.y;const ex=await idbGet(key);if(ex){_openKeys.add(key);done++;return;}
-    try{const r=await fetch(tpl+t.z+'/'+t.y+'/'+t.x,{mode:'cors'});if(!r.ok)throw 0;await idbPut(key,await r.blob());_openKeys.add(key);done++;}catch(e){fail++;}
+    try{const r=await fetch(tpl+t.z+'/'+t.y+'/'+t.x,{mode:'cors'});if(!r.ok)throw 0;const bl=await r.blob();if(await idbPut(key,bl)){_openKeys.add(key);done++;}else{refused++;fail++;}}catch(e){fail++;}
     if((done+fail)%20===0)o.textContent='Saving\u2026 '+(done+fail)+'/'+total+(fail?(' ('+fail+' failed)'):'');}
   async function worker(){while(idx<queue.length)await one(queue[idx++]);}
   await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
-  const cnt=await idbCount();
-  o.innerHTML='Saved \u2014 '+done+' tiles ('+fail+' failed). <b>'+cnt+'</b> tiles stored on this device. This view will now draw with no signal on the <b>QLD Aerial</b> layer. <button class="lnk" id="ofl-clear">clear cache</button>';
+  /* Q1: count only the tiles of this save that are in the store when its key list is read back. */
+  const have=new Set(await idbKeys()),kept=queue.filter(t=>{const k='qld:'+t.z+'/'+t.x+'/'+t.y,y=have.has(k);if(y)_openKeys.add(k);else _openKeys.delete(k);return y;}),n=kept.length,cnt=await idbCount();
+  const zs=kept.map(t=>t.z),za=Math.min(...zs),zb=Math.max(...zs),zr=za===zb?('zoom '+za):('zoom '+za+' to '+zb);
+  const off=zNow<z0?(' Zoom '+zNow+' itself was not saved and stays blank with no signal: zoom in to '+z0+'.'):zNow>zMax?(' Zoom '+zNow+' itself was not saved: zoom out to '+zMax+'.'):'';
+  const clr=cnt>0?' <button class="lnk" id="ofl-clear">clear cache</button>':'';
+  if(!n)o.innerHTML='<span style="color:#ffc04d">Nothing was saved. '+(refused||fail<total?'This device could not store the tiles.':'The tiles could not be downloaded.')+'</span>'+clr;
+  else if(n<total)o.innerHTML='<span style="color:#ffc04d">Saved '+n+' of '+total+' tiles. '+(total-n)+' could not be stored, so this view may have gaps with no signal.</span> Stored: '+zr+'.'+off+clr;
+  else o.innerHTML='Saved \u2014 '+n+' tiles, '+zr+'. <b>'+cnt+'</b> tiles stored on this device. This view will now draw with no signal on the <b>QLD Aerial</b> layer at '+zr+'.'+off+clr;
   const cb=document.getElementById('ofl-clear');if(cb)cb.onclick=async()=>{await idbClear();o.textContent='Offline cache cleared.';};}
 (function(){const b=document.getElementById('ofl-save'),o=document.getElementById('ofl-out');if(!b||!o)return;
   b.onclick=()=>saveViewOffline(o);
