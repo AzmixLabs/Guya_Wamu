@@ -1049,7 +1049,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 <div class="panel" id="panel">
   <div class="phead" id="phead">
-    <span class="dot"></span><div><h1>Woongarra Coast</h1><div class="sub">Great Sandy MP · Zones + Depths · <span style="opacity:.8">build 2026.12.26b</span></div></div>
+    <span class="dot"></span><div><h1>Woongarra Coast</h1><div class="sub">Great Sandy MP · Zones + Depths · <span style="opacity:.8">build 2026.12.26c</span></div></div>
     <button class="collapse" id="collapse">–</button>
   </div>
   <div class="panel-body">
@@ -1088,7 +1088,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       <label class="toggle" style="margin-top:8px"><input type="checkbox" id="sp-toggle" checked><span>Show spots <span id="sp-count" class="dp-count">0</span></span></label>
       <label class="toggle" style="margin-top:6px"><input type="checkbox" id="sp-lock"><span>🔓 Unlock pins to drag</span></label>
       <div class="pf-row">Logging as <span class="pf-chip" id="pf-chip" role="button" tabindex="0"></span></div>
-      <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5b7280;letter-spacing:.5px">build 2026.12.26b</div>
+      <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5b7280;letter-spacing:.5px">build 2026.12.26c</div>
       <div class="dp-actions" style="margin-top:8px"><button class="dp-btn" id="sp-wind">🌬 Wind check vs spots</button></div>
       <div id="sp-wind-out" style="font-size:10.5px;color:var(--ink-dim);margin-top:6px;line-height:1.4"></div>
       <div id="sp-species" class="sp-species" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px"></div>
@@ -1409,7 +1409,7 @@ function zoneLookup(lat,lng){try{const z=zoneAt(lat,lng),nb=nearBoundaryHit(lat,
 function zoneStateLine(k){if(k.state==='notresolved')return notResolvedLine(k.nb.p);if(k.state==='outside')return '<div class="outpark">'+OUTPARK_TXT+'</div>';if(k.state==='inpark')return '<div class="nearb">'+INPARK_TXT(k.park)+parkLinks({park:k.park})+'</div>';if(k.state==='nearpark')return '<div class="nearb">'+NEARPARK_TXT+parkLinks({park:k.park})+'</div>';return '<div class="nearb">'+UNASSESSED_TXT+'</div>';}
 
 /* ---- coordinate parsing (DDM / DMS / decimal) ---- */
-function parseCoord(str){if(!str)return null;str=str.trim();const re=/(\d+(?:\.\d+)?)\s*[°d\s]\s*(?:(\d+(?:\.\d+)?)\s*['′m]?\s*)?(?:(\d+(?:\.\d+)?)\s*["″s]?\s*)?([NSEW])/gi;let m,parts=[];while((m=re.exec(str))){let dd=parseFloat(m[1])+(m[2]?parseFloat(m[2])/60:0)+(m[3]?parseFloat(m[3])/3600:0);const h=m[4].toUpperCase();if(h==='S'||h==='W')dd=-dd;parts.push({h,dd});}
+function parseCoord(str){if(!str)return null;str=str.trim();const re=/(\d+(?:\.\d+)?)\s*[°d\s]\s*(?:(\d+(?:\.\d+)?)\s*['′m\u2019\u2018\u02bc]?\s*)?(?:(\d+(?:\.\d+)?)\s*["″s\u201d\u201c]?\s*)?([NSEW])/gi;let m,parts=[];while((m=re.exec(str))){let dd=parseFloat(m[1])+(m[2]?parseFloat(m[2])/60:0)+(m[3]?parseFloat(m[3])/3600:0);const h=m[4].toUpperCase();if(h==='S'||h==='W')dd=-dd;parts.push({h,dd});}
   if(parts.length>=2){const la=parts.find(p=>p.h==='N'||p.h==='S'),lo=parts.find(p=>p.h==='E'||p.h==='W');if(la&&lo)return[la.dd,lo.dd];}
   const dec=str.replace(/,/g,' ').match(/(-?\d+\.\d+)\s+(-?\d+\.\d+)/);if(dec){let a=parseFloat(dec[1]),b=parseFloat(dec[2]);if(Math.abs(a)>90&&Math.abs(b)<=90){[a,b]=[b,a];}return[a,b];}
   return null;}
@@ -1691,7 +1691,7 @@ function openSpotSheet(s){s=s||{};
     +'<div style="font-size:9.5px;color:#5b7280;margin:-4px 0 8px;line-height:1.35">Leave blank to auto-detect from the notes (it reads patterns like \u201cunsafe in E/SE/NE\u201d). Used by the Wind check.</div>'
     +'<div class="sheet-err" id="f-err"></div>';
   openSheet(s.id?'Edit spot':'New spot',body,()=>{const c=parseCoord(val('f-coord'));
-    if(!c){document.getElementById('f-err').textContent='Need a valid coordinate \u2014 or tap the map.';return false;}
+    if(!c||isNaN(c[0])||isNaN(c[1])||Math.abs(c[0])>90||Math.abs(c[1])>180){document.getElementById('f-err').textContent='Need a valid coordinate \u2014 or tap the map.';const sh=document.getElementById('sheet');sh.scrollTop=sh.scrollHeight;return false;} /* Q3 (build 2026.12.26c): same range test as the depth form; the error is the last line of the sheet */
     const o={id:s.id||('s'+Date.now()+Math.floor(Math.random()*999)),lat:c[0],lng:c[1],name:val('f-name'),species:val('f-species'),
       structure:val('f-structure'),tide:val('f-tide'),depth:val('f-depth')===''?'':parseFloat(val('f-depth')),rating:val('f-rating')===''?'':parseFloat(val('f-rating')),notes:val('f-notes'),windWarn:val('f-wind'),catches:s.catches||[]};
     if(s.id)spots=spots.map(x=>x.id===s.id?o:x);else spots.push(o);
