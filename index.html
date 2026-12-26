@@ -1049,7 +1049,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 <div class="panel" id="panel">
   <div class="phead" id="phead">
-    <span class="dot"></span><div><h1>Woongarra Coast</h1><div class="sub">Great Sandy MP · Zones + Depths · <span style="opacity:.8">build 2026.12.26g</span></div></div>
+    <span class="dot"></span><div><h1>Woongarra Coast</h1><div class="sub">Great Sandy MP · Zones + Depths · <span style="opacity:.8">build 2026.12.26h</span></div></div>
     <button class="collapse" id="collapse">–</button>
   </div>
   <div class="panel-body">
@@ -1088,7 +1088,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       <label class="toggle" style="margin-top:8px"><input type="checkbox" id="sp-toggle" checked><span>Show spots <span id="sp-count" class="dp-count">0</span></span></label>
       <label class="toggle" style="margin-top:6px"><input type="checkbox" id="sp-lock"><span>🔓 Unlock pins to drag</span></label>
       <div class="pf-row">Logging as <span class="pf-chip" id="pf-chip" role="button" tabindex="0"></span></div>
-      <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5b7280;letter-spacing:.5px">build 2026.12.26g</div>
+      <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5b7280;letter-spacing:.5px">build 2026.12.26h</div>
       <div class="dp-actions" style="margin-top:8px"><button class="dp-btn" id="sp-wind">🌬 Wind check vs spots</button></div>
       <div id="sp-wind-out" style="font-size:10.5px;color:var(--ink-dim);margin-top:6px;line-height:1.4"></div>
       <div id="sp-species" class="sp-species" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px"></div>
@@ -1951,12 +1951,12 @@ document.getElementById('sp-drop').onclick=()=>{placingSpot=true;document.body.c
     renderSpots();});
   renderSpotSpeciesChips();})();
 (function(){const wb=document.getElementById('sp-wind'),o=document.getElementById('sp-wind-out');if(!wb||!o)return;
-  wb.onclick=async()=>{var _wp;try{_wp=nearestPort(map.getCenter())||PORTS[0];}catch(e){_wp=PORTS[0];}o.innerHTML='Checking live wind at '+(_wp?_wp.name:'the coast')+'\u2026';
-    try{const u='https://api.open-meteo.com/v1/forecast?latitude='+(_wp?_wp.lat:-27.3667)+'&longitude='+(_wp?_wp.lng:153.1667)+'&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn&timezone=Australia%2FBrisbane';
+  wb.onclick=async()=>{const _wc=map.getCenter().wrap(),_wp=portIn(_wc);o.innerHTML='Checking live wind at '+(_wp?_wp.name:'the map centre ('+'no tide port within '+PORT_MAX_KM+' km'+')')+'\u2026';
+    try{const u='https://api.open-meteo.com/v1/forecast?latitude='+(_wp||_wc).lat+'&longitude='+(_wp||_wc).lng+'&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn&timezone=Australia%2FBrisbane';
       const r=await fetch(u);if(!r.ok)throw 0;const j=await r.json();const c=j.current||{};
       liveWindDir=c.wind_direction_10m;liveWindKn=c.wind_speed_10m;liveWindPort=(_wp&&_wp.name)||null;liveWindAt=Date.now();renderSpots();
       const flagged=spots.map(s=>({s:s,w:windStatus(s)})).filter(x=>x.w&&x.w.lvl!=='ok').sort((a,b)=>(a.w.lvl==='bad'?0:1)-(b.w.lvl==='bad'?0:1));
-      let h='Wind now <b>'+Math.round(liveWindKn)+' kn '+compassOf(liveWindDir)+'</b> (gust '+Math.round(c.wind_gusts_10m||0)+' kn). ';
+      let h='Wind now <b>'+Math.round(liveWindKn)+' kn '+compassOf(liveWindDir)+'</b> (gust '+Math.round(c.wind_gusts_10m||0)+' kn). '+(_wp?'':'Read at the map centre: '+'no tide port within '+PORT_MAX_KM+' km'+'. ');
       if(!flagged.length)h+='No mapped spots read as onshore in this wind \u2014 still check the swell and your own eyes.';
       else h+='<span style="color:#ff7a6b">'+flagged.length+' spot'+(flagged.length>1?'s':'')+' onshore/exposed:</span><br>'+flagged.map(x=>'<span style="color:'+(x.w.lvl==='bad'?'#ff7a6b':'#ffc04d')+'">'+(x.w.lvl==='bad'?'\u26a0':'\u25b3')+' '+esc(x.s.name||'spot')+'</span>').join('<br>');
       h+='<br><span class="bb-dim">Pins recoloured: red = onshore/unsafe, amber = turning onshore. A forecast aid \u2014 never a substitute for your own read of the conditions on the rocks.</span>';
@@ -2083,6 +2083,8 @@ function flatsBand(d,lat,lng){const p=nearestPort({lat:lat,lng:lng}),b=FLATS_BOU
   if(e<=b[0])return 2;
   if(e<=b[1])return 1;
   return 0;}
+/* Q8: the words need a port's tide levels; the painted colour is unchanged. 'always covered' means below LAT, so it needs no port. */
+function flatsText(d,lat,lng){const ll={lat:+lat,lng:+lng},b=flatsBand(d,lat,lng);if(b===3)return FLATS_LABELS[3];if(!portInRange(ll))return 'dries at some stage of the tide';const n=portNote(ll);return FLATS_LABELS[b]+(n?' ('+n+')':'');}
 function flatsColor(d,lat,lng){return FLATS_COLS[flatsBand(d,lat,lng)];}
 /* Water mask from the legislated zone polygons — land (outside every zone) never gets shaded. */
 let _shadeFeats=null;
@@ -3047,10 +3049,10 @@ function tideHeightNow(lat,lng){try{
     const f=(hNow-evs[i].t)/(evs[i+1].t-evs[i].t);
     return evs[i].h+(evs[i+1].h-evs[i].h)*(1-Math.cos(Math.PI*f))/2;}}
   return null;}catch(e){return null;}}
-function waterNowText(d,lat,lng){const t=tideHeightNow(lat,lng);if(t==null)return '';
+function waterNowText(d,lat,lng){const ll={lat:+lat,lng:+lng};if(!portInRange(ll))return ' \u00b7 '+NO_PORT_TXT;const t=tideHeightNow(lat,lng);if(t==null)return '';const pn=portNote(ll),ps=pn?' \u00b7 '+pn:'';
   const wn=t+d; /* d is m below LAT (negative = dries); water over the point right now */
-  if(d<-0.05)return wn>0.15?(' \u00b7 ~'+wn.toFixed(1)+' m over it now'):' \u00b7 exposed now';
-  return ' \u00b7 now ~'+wn.toFixed(1)+' m water (tide +'+t.toFixed(1)+')';}
+  if(d<-0.05)return (wn>0.15?(' \u00b7 ~'+wn.toFixed(1)+' m over it now'):' \u00b7 exposed now')+ps;
+  return ' \u00b7 now ~'+wn.toFixed(1)+' m water (tide +'+t.toFixed(1)+')'+ps;}
 let _idwCache=null;
 function idwIndex(){const s=depthSamples();
   /* C3a cleanup: the guard's `.mode===sIdxMode` term is GONE with the arm it guarded - a `.mode`
@@ -3111,7 +3113,7 @@ function openDepthRead(latlng,prefixHTML){
      CLAUDE.md forbids. Zone classification must still surface (non-negotiable rule 1), so a zone tap
      keeps its prefix and gains the band wording instead of a figure; a bare map tap opens nothing. */
   if(r.st==='topographic'){
-    if(prefixHTML)L.popup({maxWidth:300,minWidth:240}).setLatLng(latlng).setContent(prefixHTML+'<div class="kv" style="margin:.45em 0 0;color:var(--ink-dim);font-size:11px">Intertidal flats shading here — <b>'+FLATS_LABELS[flatsBand(r.d,latlng.lat,latlng.lng)]+'</b>. Exposure banding from topographic LiDAR; no depth reading available.</div>').openOn(map);
+    if(prefixHTML)L.popup({maxWidth:300,minWidth:240}).setLatLng(latlng).setContent(prefixHTML+'<div class="kv" style="margin:.45em 0 0;color:var(--ink-dim);font-size:11px">Intertidal flats shading here — <b>'+flatsText(r.d,latlng.lat,latlng.lng)+'</b>. Exposure banding from topographic LiDAR; no depth reading available.</div>').openOn(map);
     return;}
   /* F1: the headline is what the reader actually takes away, so it now carries the distance
      itself rather than asserting "here" and leaving the correction to 9.5 px of fine print - the
@@ -3558,7 +3560,14 @@ const PORTS=[
   {name:"Noosa Head",lat:-26.3833,lng:153.0917,table:NOOSA_TIDES_2026,hat:2.37}
 ];
 function nearestPort(centre){const cl=Array.isArray(centre)?{lat:centre[0],lng:centre[1]}:(centre||{});if(cl.lat==null)return PORTS[0];const R=6371,toR=Math.PI/180,hv=(a,b,c,d)=>{const dy=(c-a)*toR,dx=(d-b)*toR,s=Math.sin(dy/2)**2+Math.cos(a*toR)*Math.cos(c*toR)*Math.sin(dx/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(s)));};let best=PORTS[0],bd=Infinity;for(const p of PORTS){const d=hv(cl.lat,cl.lng,p.lat,p.lng);if(d<bd){bd=d;best=p;}}return best;}
-const PORT_MAX_KM=200;function portInRange(ll){const p=nearestPort(ll);if(!p)return false;const R=6371,toR=Math.PI/180,dy=(p.lat-ll.lat)*toR,dx=(p.lng-ll.lng)*toR,s=Math.sin(dy/2)**2+Math.cos(ll.lat*toR)*Math.cos(p.lat*toR)*Math.sin(dx/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(s)))<=PORT_MAX_KM;}
+/* Q8 (build 2026.12.26h): beyond PORT_MAX_KM the app shows no tide figure at all; from PORT_NAME_KM it names the port and its distance. Every tide surface asks portInRange(). Why 60 km: MSQ "Semidiurnal Tidal Planes 2026" (msq.qld.gov.au, tidal-planes/2026-semidiurnal-tidal-planes.pdf), MHWS above LAT: Gold Coast Seaway 1.53 m against Brisbane Bar 2.22 m (69 km), Urangan 3.54 m against Burnett Heads 2.94 m (76 km). okHAT() and flatsBand() still use nearestPort() directly: they choose what is painted, not what is stated. */
+const PORT_MAX_KM=60,PORT_NAME_KM=25,NO_PORT_TXT='No tide port within '+PORT_MAX_KM+' km';
+function portKm(ll){const p=nearestPort(ll),R=6371,toR=Math.PI/180,dy=(p.lat-ll.lat)*toR,dx=(p.lng-ll.lng)*toR,s=Math.sin(dy/2)**2+Math.cos(ll.lat*toR)*Math.cos(p.lat*toR)*Math.sin(dx/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(s)));}
+function portInRange(ll){return !!ll&&ll.lat!=null&&ll.lng!=null&&portKm(ll)<=PORT_MAX_KM;}
+function portIn(ll){return portInRange(ll)?nearestPort(ll):null;}
+function portNote(ll){if(!portInRange(ll))return '';const k=portKm(ll);return k<PORT_NAME_KM?'':nearestPort(ll).name+' tide, '+Math.round(k)+' km away';}
+/* changes when anything derived from the map's tide port must be redrawn */
+function portKey(){const c=map.getCenter().wrap(),p=portIn(c);return p?p.name+'|'+portNote(c):'none|'+c.lat.toFixed(1)+'|'+c.lng.toFixed(1);}
 
 /* ===== Best-bite times: on-device solunar + sun/moon, embedded Burnett Heads 2026 tides ===== */
 (function(){
@@ -3597,9 +3606,9 @@ const PORT_MAX_KM=200;function portInRange(ll){const p=nearestPort(ll);if(!p)ret
     if(/run-?\s?in|incoming|flood|making|rising|to high|before high|high tide|push/.test(note))return 'H';
     if(/run-?\s?out|outgoing|ebb|falling|to low|before low|low tide|drain/.test(note))return 'L';return null;}
   const $=id=>document.getElementById(id);
-  function curPort(ll){try{return (typeof nearestPort==='function'&&typeof map!=='undefined')?nearestPort(ll||map.getCenter()):(typeof PORTS!=='undefined'?PORTS[0]:null);}catch(e){return (typeof PORTS!=='undefined')?PORTS[0]:null;}}
+  function curPort(ll){try{return portIn(ll||map.getCenter());}catch(e){return null;}}/* null = no tide port in range: callers leave tide out */
   function tideTable(ll){const p=curPort(ll);return p?p.table:null;}
-  const ANCHOR=()=>{const p=curPort()||(typeof PORTS!=='undefined'?PORTS[0]:null);return p?[p.lat,p.lng]:[-27.3667,153.1667];};/* region anchor for on-device astronomy: follows the nearest tide port instead of being pinned to Bargara */
+  const ANCHOR=()=>{const p=curPort();if(p)return [p.lat,p.lng];const c=map.getCenter().wrap();return [c.lat,c.lng];};/* region anchor for on-device astronomy: the tide port in range, else the map centre */
   function dayTideSampler(ymd,ll){const T=tideTable(ll);if(!T)return null;/* ll optional and dual-meaning: SPOT-SCOPED port when supplied (stampEnv only, so a logged catch records its own coast's tide), MAP-CENTRE port when omitted (every other caller, unchanged) */
     const pad=n=>('0'+n).slice(-2),base=new Date(ymd+'T00:00:00'),evs=[];
     for(let off=-1;off<=1;off++){const d=new Date(base);d.setDate(base.getDate()+off);const key=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());const arr=T[key];if(!arr)continue;
@@ -3655,28 +3664,29 @@ const PORT_MAX_KM=200;function portInRange(ll){const p=nearestPort(ll);if(!p)ret
     wins.forEach(w=>w.light=nearLight(w.c,ev.sunrise,ev.sunset));
     wins.sort((x,y)=>x.a-y.a);
     const sn=springNeap(ev.illum.phase);
-    let sc=2;if(sn[0]==='s')sc+=1;if(wins.some(w=>w.k==='major'&&w.light))sc+=1.5;if(wins.some(w=>w.k==='minor'&&w.light))sc+=0.5;
+    let sc=2;if(port&&sn[0]==='s')sc+=1;/* spring/neap is the tide part of this score: left out with no port */if(wins.some(w=>w.k==='major'&&w.light))sc+=1.5;if(wins.some(w=>w.k==='minor'&&w.light))sc+=0.5;
     const frac=ev.illum.fraction;let moonNote='';
-    if(frac<0.25){sc+=0.5;moonNote='Dark nights around the new moon \u2014 fish haven\u2019t gorged under moonlight, so expect a hard feed at first light on the big spring run-in.';}
+    if(frac<0.25){sc+=0.5;moonNote='Dark nights around the new moon \u2014 fish haven\u2019t gorged under moonlight, so expect a hard feed at first light'+(port?' on the big spring run-in.':'.');}
     else if(frac>0.85){moonNote='Bright full-moon nights can push the feed into the dark and flatten the daytime bite \u2014 fish dawn/dusk, or try after dark.';}
     sc=Math.max(1,Math.min(5,Math.round(sc)));const stars='★'.repeat(sc)+'☆'.repeat(5-sc);
     const winHtml=wins.map(w=>`<div class="bb-win ${w.k==='major'?'major':''}"><span class="t">${fmt(w.a)}–${fmt(w.b)}</span> · ${w.l}${w.light?' <span class="lite">☀ low light</span>':''}</div>`).join('')||'<span class="bb-dim">No solunar windows.</span>';
-    let tideHtml=tide?tide.map(([t,h,ty])=>`<span class="bb-tide ${ty}"><span class="ar">${ty==='H'?'▲':'▼'}</span>${t}<span class="bb-dim"> ${h.toFixed(2)}m</span></span>`).join(''):'<span class="bb-dim">No tide data (2026–27 only).</span>';
+    let tideHtml=tide?tide.map(([t,h,ty])=>`<span class="bb-tide ${ty}"><span class="ar">${ty==='H'?'▲':'▼'}</span>${t}<span class="bb-dim"> ${h.toFixed(2)}m</span></span>`).join(''):`<span class="bb-dim">${port?'No tide data (2026–27 only).':NO_PORT_TXT}</span>`;
+    const pNote=portNote(map.getCenter());if(pNote)tideHtml+=`<div class="bb-note">${pNote}</div>`;const spOut=sp&&port&&!portInRange(sp);
     let prefHtml='';
-    if(sp&&tide&&pref){const tgt=tide.filter(e=>e[2]===pref);const lab=pref==='H'?'making up to each high':'draining out to each low';
+    if(sp&&tide&&pref&&!spOut){const tgt=tide.filter(e=>e[2]===pref);const lab=pref==='H'?'making up to each high':'draining out to each low';
       prefHtml=`<div class="bb-note">Best on the <b>${(sp.tide||'').trim()||(pref==='H'?'run-in':'run-out')}</b> — strongest water ≈2 hrs ${lab}: `+tgt.map(e=>`<b>${fmt(parseHM(e[0])-2)}–${e[0]}</b>`).join(', ')+'.</div>';}
-    else if(sp&&(sp.tide||'').trim())prefHtml=`<div class="bb-note">This spot's tide note: <b>${sp.tide.trim()}</b> — line it up against the tides above.</div>`;
+    else if(sp&&(sp.tide||'').trim())prefHtml=`<div class="bb-note">This spot's tide note: <b>${sp.tide.trim()}</b>${!port?'.':spOut?`. ${NO_PORT_TXT} of this spot.`:' — line it up against the tides above.'}</div>`;
     const curve=tideCurveSVG(ymd,ev,tide,wins);
     $('bb-out').innerHTML=
       (curve?`<div class="bb-sec" style="padding-top:0">${curve}<div class="bb-tidekey"><span style="color:#ffcf6b">☀ sun · ▮ major</span><span style="color:#7fe0c0">▮ minor</span><span style="color:#9fd0ff">☾ moon</span><span class="bb-dim">night shaded · ● highs/lows</span></div></div>`:'')+
-      `<div class="bb-score"><span class="bb-stars">${stars}</span><span class="bb-scoretx">${sn}</span></div>`+
+      `<div class="bb-score"><span class="bb-stars">${stars}</span><span class="bb-scoretx">${port?sn:'tide not included'}</span></div>`+
       `<div class="bb-sec"><div class="bb-h">Bite windows</div>${winHtml}`+
       `<div class="bb-note">Yellow = major (moon overhead/underfoot, ~2 hrs). Teal = minor (moonrise/set, ~1 hr). ☀ overlaps first/last light — usually the pick.</div>`+(moonNote?`<div class="bb-note" style="color:var(--measure)">${moonNote}</div>`:'')+`</div>`+
       `<div class="bb-sec"><div class="bb-h">Sun &amp; moon</div>`+
       `<div class="bb-line"><span class="bb-k">Sunrise / sunset</span><span class="bb-v">${fmt(ev.sunrise)} · ${fmt(ev.sunset)}</span></div>`+
       `<div class="bb-line"><span class="bb-k">Moonrise / set</span><span class="bb-v">${fmt(ev.moonrise)} · ${fmt(ev.moonset)}</span></div>`+
       `<div class="bb-line"><span class="bb-k">Moon</span><span class="bb-v">${moonName(ev.illum.phase)} · ${Math.round(ev.illum.fraction*100)}%</span></div></div>`+
-      `<div class="bb-sec"><div class="bb-h">Tides · ${port?port.name:'tide'}</div>${tideHtml}${prefHtml}</div>`+
+      `<div class="bb-sec"><div class="bb-h">Tides${port?' · '+port.name:''}</div>${tideHtml}${prefHtml}</div>`+
       `<div class="bb-note" style="opacity:.75">AEST. Astronomy on-device; tides © Commonwealth of Australia, Bureau of Meteorology 2026–27 predictions, LAT datum (modified product — BoM gives no warranty and excludes liability). A planning aid, not a guarantee.</div>`;
     if(recOn)rankSpots();
   }
@@ -3734,18 +3744,20 @@ const PORT_MAX_KM=200;function portInRange(ll){const p=nearestPort(ll);if(!p)ret
     return '<b>'+z.zid+'</b>'+(!STYLES[z.zt]?' <span style="color:#ff8b7a">'+ZT_UNKNOWN_TXT+'</span>':z.notake?' <span style="color:#ff8b7a">no-take zone — verify on the official map</span>':' <span class="bb-dim">verify rules yourself</span>')+(nb?' <span style="color:#ffd27a">'+NEARB_TXT(nb)+'</span>':'');}
   function scoreSpotsFor(ymd){const list=(typeof spots!=='undefined'?spots:[]);if(!list.length)return [];
     const [aLat,aLng]=ANCHOR();const ev=compute(ymd,aLat,aLng);
-    const _T=tideTable();const tide=_T?_T[ymd]:null;
+    const _P=curPort(),_T=_P?_P.table:null;const tide=_T?_T[ymd]:null;
     const daylight=h=>ev.sunrise!=null&&ev.sunset!=null&&h>=ev.sunrise-0.5&&h<=ev.sunset+0.5;
     const majors=[];if(ev.over!=null)majors.push(ev.over);if(ev.under!=null)majors.push(ev.under);
     const windLive=(typeof liveWindDir!=='undefined'&&liveWindDir!=null);
     return list.map(s=>{let sc=0;const why=[];let best=null;
       const rt=parseFloat(s.rating)||0;if(rt){sc+=rt*0.4;why.push(rt+'★');}
       const n=(s.catches||[]).length;if(n){sc+=Math.min(1.5,n*0.3);why.push(n+' catch'+(n>1?'es':''));}
-      const pref=tidePref(s.tide);
-      if(pref&&tide){const tg=tide.filter(e=>e[2]===pref);
+      const pref=tidePref(s.tide),noTide=!_P||!portInRange(s);
+      if(pref&&noTide)why.push('tide not included');
+      if(pref&&tide&&!noTide){const tg=tide.filter(e=>e[2]===pref);
         for(let i=0;i<tg.length;i++){const h=parseHM(tg[i][0]),a=h-2;
           if(daylight(a)||daylight(h)){sc+=1.5;best=fmt(a)+'–'+tg[i][0];why.push((pref==='H'?'run-in':'run-out')+' in daylight');break;}}
-        if(!best&&tg.length){sc+=0.6;const h=parseHM(tg[0][0]);best=fmt(h-2)+'–'+tg[0][0];why.push((pref==='H'?'run-in':'run-out')+' (dark hours)');}}
+        if(!best&&tg.length){sc+=0.6;const h=parseHM(tg[0][0]);best=fmt(h-2)+'–'+tg[0][0];why.push((pref==='H'?'run-in':'run-out')+' (dark hours)');}
+        const pn=nearestPort(s)===_P?portNote(s):'';if(best&&pn)why.push(pn);}
       if(majors.some(m=>daylight(m)))sc+=0.4;
       if(windLive&&typeof windStatus==='function'){const ws=windStatus(s);
         if(ws){if(ws.lvl==='bad'){sc-=2;why.push('⚠ onshore/unsafe wind');}else if(ws.lvl==='warn'){sc-=1;why.push('wind marginal');}else why.push('wind OK');}}
@@ -3767,7 +3779,7 @@ const PORT_MAX_KM=200;function portInRange(ll){const p=nearestPort(ll);if(!p)ret
     const windLive=shown[0].windLive;
     const distTxt=r=>{if(r.km==null)return '';const t=r.km/80,th=t>=1?(Math.round(t*10)/10)+' h':Math.round(t*60)+' min';return '<br><span class="bb-dim" style="font-size:9px">\u2248'+(r.km<10?(Math.round(r.km*10)/10):Math.round(r.km))+' km \u00b7 ~'+th+' drive (rough)</span>';};
     out.innerHTML=shown.map((r,i)=>'<div class="bb-line" style="align-items:flex-start"><span class="bb-k">'+(i+1)+'. '+(r.s.name||'spot').replace(/[<>]/g,'')+'</span><span class="bb-v" style="text-align:right">'+(r.best?('fish <b>'+r.best+'</b><br>'):'')+(r.why.join(' · ')||'no data yet')+(r._sp&&r._sp.label?'<span class="sp-match">\u25a3 '+r._sp.label.replace(/[<>]/g,'')+'</span>':'')+'<br><span style="font-size:9.5px">'+zoneTag(r.s)+'</span>'+distTxt(r)+'</span></div>').join('')
-      +'<div class="bb-note" style="opacity:.8">'+(recSpecies.size?('Filtered to spots that target or have caught '+Array.from(recSpecies).map(k=>(recSpeciesNameByKey[k]||k)).join(', ').replace(/[<>]/g,'')+'. '):'')+'Scored from your ratings, catches and tide notes vs this date\u2019s tides and bite windows'+(windLive?', plus live wind':'')+'.'+(windLive?'':' Run a \u201cWind check vs spots\u201d to factor wind in.')+(recOriginLL?' Distances from your one-shot location (not stored).':' Distances from the map centre.')+' Drive time is a rough straight-line estimate. Zone shown for awareness only \u2014 confirm the rules on the official map yourself.</div>';}
+      +'<div class="bb-note" style="opacity:.8">'+(recSpecies.size?('Filtered to spots that target or have caught '+Array.from(recSpecies).map(k=>(recSpeciesNameByKey[k]||k)).join(', ').replace(/[<>]/g,'')+'. '):'')+(curPort()?'Scored from your ratings, catches and tide notes vs this date\u2019s tides and bite windows':'Tide not included: '+'no tide port within '+PORT_MAX_KM+' km'+' of the map centre. Scored from your ratings, catches and bite windows')+(windLive?', plus live wind':'')+'.'+(portNote(map.getCenter())?' '+portNote(map.getCenter())+'.':'')+(windLive?'':' Run a \u201cWind check vs spots\u201d to factor wind in.')+(recOriginLL?' Distances from your one-shot location (not stored).':' Distances from the map centre.')+' Drive time is a rough straight-line estimate. Zone shown for awareness only \u2014 confirm the rules on the official map yourself.</div>';}
   const rb=$('rec-btn');if(rb)rb.onclick=()=>{recOn=true;rankSpots();};
   document.querySelectorAll('#rec-range .rng-b[data-km]').forEach(b=>{b.onclick=()=>{recBandKm=parseFloat(b.getAttribute('data-km'))||0;
     document.querySelectorAll('#rec-range .rng-b[data-km]').forEach(x=>x.classList.toggle('rng-on',x===b));recOn=true;rankSpots();};});
@@ -3812,25 +3824,28 @@ const PORT_MAX_KM=200;function portInRange(ll){const p=nearestPort(ll);if(!p)ret
   /* ---- Plan: next 48 h ---- */
   function planFor(ymd,label){
     const [aLat,aLng]=ANCHOR();const ev=compute(ymd,aLat,aLng);
-    const _T=tideTable();const tide=_T?_T[ymd]:null;
+    const _P=curPort(),_T=_P?_P.table:null,_pn=portNote(map.getCenter());const tide=_T?_T[ymd]:null;
     const maj=[];if(ev.over!=null)maj.push(ev.over);if(ev.under!=null)maj.push(ev.under);
     let h='<div class="bb-h" style="margin-top:8px">'+label+'</div>';
-    h+='<div class="bb-line"><span class="bb-k">Tides</span><span class="bb-v">'+(tide?tide.map(e=>e[2]+' '+e[0]+' '+e[1].toFixed(1)+'m').join(' · '):'no table for '+ymd)+'</span></div>';
+    h+='<div class="bb-line"><span class="bb-k">Tides</span><span class="bb-v">'+(tide?tide.map(e=>e[2]+' '+e[0]+' '+e[1].toFixed(1)+'m').join(' · ')+(_pn?'<br><span class="bb-dim">'+_pn+'</span>':''):_P?'no table for '+ymd:NO_PORT_TXT)+'</span></div>';
     if(maj.length)h+='<div class="bb-line"><span class="bb-k">Majors</span><span class="bb-v">'+maj.map(m=>fmt(m-1)+'–'+fmt(m+1)).join(' · ')+'</span></div>';
     if(ev.sunrise!=null)h+='<div class="bb-line"><span class="bb-k">Light</span><span class="bb-v">dawn '+fmt(ev.sunrise)+' · dusk '+fmt(ev.sunset)+'</span></div>';
     const sc=scoreSpotsFor(ymd);
     if(sc.length){const r=sc[0];
-      h+='<div class="bb-line" style="align-items:flex-start"><span class="bb-k">Top spot</span><span class="bb-v" style="text-align:right"><b>'+(r.s.name||'spot').replace(/[<>]/g,'')+'</b>'+(r.best?(' · fish '+r.best):'')+'<br><span style="font-size:9.5px">'+zoneTag(r.s)+'</span></span></div>';}
+      h+='<div class="bb-line" style="align-items:flex-start"><span class="bb-k">Top spot</span><span class="bb-v" style="text-align:right"><b>'+(r.s.name||'spot').replace(/[<>]/g,'')+'</b>'+(r.best?(' · fish '+r.best):'')+(_P?'':' · tide not included')+'<br><span style="font-size:9.5px">'+zoneTag(r.s)+'</span></span></div>';}
     return h;}
-  function buildPlan(){const out=$('plan-out');if(!out)return;
+  let planTok=0;/* 0 = no plan on screen; bumped to drop a wind reply for a plan that has been replaced */
+  function planMoved(){const out=$('plan-out');if(!out||!planTok)return;planTok++;const t1=todayAEST(),p=t1.split('-').map(Number),t2=new Date(Date.UTC(p[0],p[1]-1,p[2]+1)).toISOString().slice(0,10);
+    out.innerHTML=planFor(t1,'Today · '+t1)+planFor(t2,'Tomorrow · '+t2)+'<div class="bb-note" style="opacity:.8">The map has moved. Tap Build plan again for wind. A guide only \u2014 verify zones and conditions yourself.</div>';}
+  function buildPlan(){const out=$('plan-out');if(!out)return;const tok=++planTok,wAt=curPort()?'':'Wind at the map centre: '+'no tide port within '+PORT_MAX_KM+' km'+'. ';
     const t1=todayAEST(),p=t1.split('-').map(Number),d2=new Date(Date.UTC(p[0],p[1]-1,p[2]+1)),t2=d2.toISOString().slice(0,10);
     const base=planFor(t1,'Today · '+t1)+planFor(t2,'Tomorrow · '+t2);
     out.innerHTML=base+'<div class="bb-note" style="opacity:.8">Fetching wind\u2026</div>';
     const [pwLat,pwLng]=ANCHOR();fetch('https://api.open-meteo.com/v1/forecast?latitude='+pwLat+'&longitude='+pwLng+'&daily=wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant&timezone=Australia%2FBrisbane&wind_speed_unit=kn&forecast_days=2')
-      .then(r=>r.json()).then(f=>{const d=f&&f.daily;if(!d||!d.time)throw 0;
+      .then(r=>r.json()).then(f=>{const d=f&&f.daily;if(!d||!d.time)throw 0;if(tok!==planTok)return;
         const wl=d.time.map((t,i)=>'<div class="bb-line"><span class="bb-k">Wind '+(i===0?'today':'tmrw')+'</span><span class="bb-v">'+Math.round(d.wind_speed_10m_max[i])+'–'+Math.round(d.wind_gusts_10m_max[i])+' kn '+compassOf(d.wind_direction_10m_dominant[i])+'</span></div>').join('');
-        out.innerHTML=base+wl+'<div class="bb-note" style="opacity:.8">A guide only \u2014 verify zones and conditions yourself.</div>';})
-      .catch(()=>{out.innerHTML=base+'<div class="bb-note" style="opacity:.8">Offline \u2014 wind unavailable. A guide only \u2014 verify zones and conditions yourself.</div>';});}
+        out.innerHTML=base+wl+'<div class="bb-note" style="opacity:.8">'+wAt+'A guide only \u2014 verify zones and conditions yourself.</div>';})
+      .catch(()=>{if(tok!==planTok)return;out.innerHTML=base+'<div class="bb-note" style="opacity:.8">Offline \u2014 wind unavailable. A guide only \u2014 verify zones and conditions yourself.</div>';});}
   const plb=$('plan-btn');if(plb)plb.onclick=buildPlan;
   /* ---- Catch analytics ---- */
   function caCount(arr,key){const m={};arr.forEach(r=>{const k=key(r);if(!k)return;m[k]=(m[k]||0)+1;});return Object.entries(m).sort((a,b)=>b[1]-a[1]);}
@@ -3848,7 +3863,7 @@ const PORT_MAX_KM=200;function portInRange(ll){const p=nearestPort(ll);if(!p)ret
     /* tide stage: prefer the reading stamped at capture; fall back to the date/time tables for older catches */
     const stage=caCount(rows,r=>{const e=r.c.env;
       if(e&&e.tide&&e.tide.state)return e.tide.state==='rising'?'rising tide':e.tide.state==='falling'?'falling tide':'slack';
-      try{if(!r.c.date||!r.c.time)return null;const samp=dayTideSampler(r.c.date);if(!samp)return null;
+      try{if(!r.c.date||!r.c.time)return null;if(!portInRange(r.s))return null;const samp=dayTideSampler(r.c.date);if(!samp)return null;
         const h=parseHM(r.c.time);const d=samp(h+0.25)-samp(h-0.25);return d>0.01?'rising tide':d<-0.01?'falling tide':'slack';}catch(e2){return null;}});
     /* moon: prefer the stamped illumination; fall back to re-deriving from the date */
     const moon=caCount(rows,r=>{const e=r.c.env;
@@ -3876,6 +3891,8 @@ const PORT_MAX_KM=200;function portInRange(ll){const p=nearestPort(ll);if(!p)ret
       env.moon={name:moonName(il.phase),illum:Math.round(il.fraction*100)};}}catch(e){}
     return env;};
   render();
+  /* never leave one port's tide on screen after the map has moved to another port, or to none */
+  let lastKey=portKey();map.on('moveend',()=>{const k=portKey();if(k===lastKey)return;lastKey=k;render();planMoved();});
 })();
 
 
@@ -4020,7 +4037,7 @@ renderContours();
     if(queryOnLand(e.latlng.lat,e.latlng.lng)){el.textContent='on land \u2014 no data';}
     else if(!r||r.near>NEAR_MAX){el.textContent='no survey data here';}
     /* same rule as the tap read: topographic-NIR carries no number, only the band wording */
-    else if(r.st==='topographic'){el.textContent=FLATS_LABELS[flatsBand(r.d,e.latlng.lat,e.latlng.lng)];}
+    else if(r.st==='topographic'){el.textContent=flatsText(r.d,e.latlng.lat,e.latlng.lng);}
     /* same distance rule as the tap read (F1): past NEAR_HERE the tooltip states how far the
        reading actually came from rather than presenting it as the value under the cursor. The
        pre-existing '~' roughness marker is unchanged and still trails the line. */
@@ -4223,7 +4240,10 @@ renderContours();
 (function(){
   const btn=document.getElementById('wx-refresh');const out=document.getElementById('wx-out');if(!btn||!out)return;
   const hereBtn=document.getElementById('wx-here');
-  const curP=()=>{try{return nearestPort(map.getCenter())||PORTS[0];}catch(e){return PORTS[0];}};/* nearest tide port by map centre: name + coords + table for region-aware wind & tide */
+  const curP=()=>{try{return portIn(map.getCenter());}catch(e){return null;}};/* tide port in range of the map centre: name + coords + table for region-aware wind & tide; null = none */
+  const srcTxt=()=>{const p=curP();return p?'tide from the embedded '+p.name+' table':'no tide port within '+PORT_MAX_KM+' km';};
+  const offTxt=()=>'No signal for live wind/swell'+(curP()?' \u2014 the tide above is offline.':'.')+' Tap again when you\u2019re back online.';
+  const tideBox=()=>'<div class="wx-tide" style="display:contents">'+tideLine()+'</div>';
   function compass(d){if(d==null||isNaN(d))return '';return ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round((d%360)/22.5)%16];}
   const r0=v=>(v==null||isNaN(v))?'\u2013':Math.round(v);
   const hhmm=dt=>dt.toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'});
@@ -4236,11 +4256,10 @@ renderContours();
     if(!prev||!next)return null;
     const frac=(now-prev.t)/(next.t-prev.t),h=prev.h+(next.h-prev.h)*(1-Math.cos(Math.PI*frac))/2;
     return {h:h,rising:next.h>prev.h,next:next};}catch(e){return null;}}
-  function tideLine(){const tn=tideNow();if(!tn)return '';
-    return '<div class="bb-line"><span class="bb-k">Tide now</span><span class="bb-v">'+tn.h.toFixed(2)+' m '+(tn.rising?'rising \u2191':'falling \u2193')+' \u00b7 next '+tn.next.type+' '+hhmm(tn.next.t)+' ('+tn.next.h+' m)</span></div>';}
+  function tideLine(){if(!curP())return '<div class="bb-line"><span class="bb-k">Tide now</span><span class="bb-v">'+NO_PORT_TXT+'</span></div>';const tn=tideNow();if(!tn)return '';const pn=portNote(map.getCenter());
+    return '<div class="bb-line"><span class="bb-k">Tide now</span><span class="bb-v">'+tn.h.toFixed(2)+' m '+(tn.rising?'rising \u2191':'falling \u2193')+' \u00b7 next '+tn.next.type+' '+hhmm(tn.next.t)+' ('+tn.next.h+' m)'+(pn?'<br><span class="bb-dim">'+pn+'</span>':'')+'</span></div>';}
   async function load(lat,lng,label){
-    const tide=tideLine();
-    out.innerHTML=(tide||'')+'<span class="bb-dim">Loading live wind, rain, swell &amp; water temp\u2026</span>';
+    out.innerHTML=tideBox()+'<span class="bb-dim">Loading live wind, rain, swell &amp; water temp\u2026</span>';
     try{
       const fU='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lng+'&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,pressure_msl&hourly=pressure_msl&past_days=1&daily=wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,precipitation_probability_max&timezone=Australia%2FBrisbane&wind_speed_unit=kn&forecast_days=4';
       const mU='https://marine-api.open-meteo.com/v1/marine?latitude='+lat+'&longitude='+lng+'&current=wave_height,swell_wave_height,swell_wave_period,sea_surface_temperature&hourly=sea_surface_temperature&daily=swell_wave_height_max&timezone=Australia%2FBrisbane&forecast_days=4';
@@ -4248,7 +4267,7 @@ renderContours();
       let m=null;try{const mR=await fetch(mU);if(mR.ok)m=await mR.json();}catch(e){}
       const cu=f.current||{},d=f.daily||{};
       let h='<div class="bb-score"><span class="bb-stars" style="color:var(--depth);font-size:13px">'+(label||'live wind')+'</span><span class="bb-scoretx">updated '+hhmm(new Date())+'</span></div>';
-      h+=tide;
+      h+=tideBox();
       h+='<div class="bb-line"><span class="bb-k">Wind</span><span class="bb-v">'+r0(cu.wind_speed_10m)+' kn '+compass(cu.wind_direction_10m)+' \u00b7 gust '+r0(cu.wind_gusts_10m)+'</span></div>';
       h+='<div class="bb-line"><span class="bb-k">Rain now</span><span class="bb-v">'+(cu.precipitation!=null?cu.precipitation+' mm':'\u2013')+'</span></div>';
       if(typeof cu.pressure_msl==='number'){let tr='';
@@ -4266,13 +4285,14 @@ renderContours();
         const sw=(m&&m.daily&&m.daily.swell_wave_height_max)?(' \u00b7 swell '+m.daily.swell_wave_height_max[i]+'m'):'';
         const sst=sstAt(i);const wt=(sst!=null)?(' \u00b7 water '+sst.toFixed(1)+'\u00b0'):'';
         h+='<div class="bb-line"><span class="bb-k">'+day+'</span><span class="bb-v">'+r0(d.wind_speed_10m_max[i])+'\u2013'+r0(d.wind_gusts_10m_max[i])+' kn '+compass(d.wind_direction_10m_dominant[i])+' \u00b7 '+(d.precipitation_probability_max[i]||0)+'% rain'+sw+wt+'</span></div>';}}
-      h+='</div><div class="bb-note" style="opacity:.75">Open-Meteo \u00b7 knots \u00b7 AEST \u00b7 tide from the embedded '+curP().name+' table. Forecast aid \u2014 check official marine warnings before heading out.</div>';
+      h+='</div><div class="bb-note" style="opacity:.75">Open-Meteo \u00b7 knots \u00b7 AEST \u00b7 <span class="wx-src">'+srcTxt()+'</span>. Forecast aid \u2014 check official marine warnings before heading out.</div>';
       out.innerHTML=h;
-    }catch(e){out.innerHTML=(tide||'')+'<span class="bb-dim">No signal for live wind/swell \u2014 the tide above is offline. Tap again when you\u2019re back online.</span>';}
+    }catch(e){out.innerHTML=tideBox()+'<span class="bb-dim wx-off">'+offTxt()+'</span>';}
   }
-  btn.onclick=()=>{const p=curP();load(p.lat,p.lng,p.name);};
+  btn.onclick=()=>{const p=curP();if(p){load(p.lat,p.lng,p.name);return;}const c=map.getCenter().wrap();load(c.lat,c.lng,'map centre '+c.lat.toFixed(2)+', '+c.lng.toFixed(2)+' \u00b7 '+'no tide port within '+PORT_MAX_KM+' km');};
   if(hereBtn)hereBtn.onclick=()=>{const c=map.getCenter();load(c.lat,c.lng,'this view');};
-  const t0=tideLine();if(t0)out.innerHTML=t0+'<span class="bb-dim">Tap Live wind or This view for wind, rain &amp; swell.</span>';
+  const t0=tideLine();if(t0)out.innerHTML=tideBox()+'<span class="bb-dim">Tap Live wind or This view for wind, rain &amp; swell.</span>';
+  let lastKey=portKey();map.on('moveend',()=>{const k=portKey();if(k===lastKey)return;lastKey=k;const set=(s,h)=>{const e=out.querySelector(s);if(e)e.innerHTML=h;};set('.wx-tide',tideLine());set('.wx-src',srcTxt());set('.wx-off',offTxt());});
 })();
 /* ---------- OFFLINE MAP SAVE (prefetch QLD aerial tiles for the current view; never Esri, never NSW) ---------- */
 async function saveViewOffline(o){
