@@ -1049,7 +1049,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 <div class="panel" id="panel">
   <div class="phead" id="phead">
-    <span class="dot"></span><div><h1>Woongarra Coast</h1><div class="sub">Great Sandy MP · Zones + Depths · <span style="opacity:.8">build 2026.12.26f</span></div></div>
+    <span class="dot"></span><div><h1>Woongarra Coast</h1><div class="sub">Great Sandy MP · Zones + Depths · <span style="opacity:.8">build 2026.12.26g</span></div></div>
     <button class="collapse" id="collapse">–</button>
   </div>
   <div class="panel-body">
@@ -1088,7 +1088,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       <label class="toggle" style="margin-top:8px"><input type="checkbox" id="sp-toggle" checked><span>Show spots <span id="sp-count" class="dp-count">0</span></span></label>
       <label class="toggle" style="margin-top:6px"><input type="checkbox" id="sp-lock"><span>🔓 Unlock pins to drag</span></label>
       <div class="pf-row">Logging as <span class="pf-chip" id="pf-chip" role="button" tabindex="0"></span></div>
-      <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5b7280;letter-spacing:.5px">build 2026.12.26f</div>
+      <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#5b7280;letter-spacing:.5px">build 2026.12.26g</div>
       <div class="dp-actions" style="margin-top:8px"><button class="dp-btn" id="sp-wind">🌬 Wind check vs spots</button></div>
       <div id="sp-wind-out" style="font-size:10.5px;color:var(--ink-dim);margin-top:6px;line-height:1.4"></div>
       <div id="sp-species" class="sp-species" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:9px"></div>
@@ -1370,6 +1370,23 @@ document.getElementById('home').onclick=()=>map.setView([-27.2275,153.0950],12);
 /* Q2 (build 2026.12.26b): every pop-up auto-pans clear of the panel. Read when a card opens: enough map right of the panel -> clear its right edge; otherwise clear the bottom of its header. */
 Object.defineProperty(L.Popup.prototype.options,'autoPanPaddingTopLeft',{configurable:true,enumerable:true,get:function(){try{const c=map.getContainer().getBoundingClientRect(),p=document.getElementById('panel').getBoundingClientRect(),h=document.getElementById('phead').getBoundingClientRect();return c.right-p.right>=310?[p.right-c.left+6,5]:[5,h.bottom-c.top+6];}catch(e){return [5,5];}}});
 function setCollapsed(c){document.getElementById('panel').classList.toggle('collapsed',c);document.getElementById('collapse').textContent=c?'+':'–';if(!c&&typeof window.bbRender==='function')window.bbRender();}
+/* Q7 (build 2026.12.26g): the one way a panel list row opens its card. Narrow screens collapse the panel first. The card opens only after the map has stopped: the moveend listener goes on BEFORE the move, because an unchanged view fires moveend inside the call. A second row, or any touch on the map, cancels a waiting card. */
+let _listOpenCancel=null;
+function openFromList(group,item,key,id,move){
+  if(_listOpenCancel)_listOpenCancel();
+  if(window.matchMedia('(max-width:600px)').matches)setCollapsed(true);
+  map.closePopup();
+  const box=map.getContainer(),evs=['pointerdown','touchstart','mousedown','wheel'];let live=true,timer=null;
+  const end=()=>{live=false;clearTimeout(timer);map.off('moveend',settled);map.off('moveend',restart);evs.forEach(t=>box.removeEventListener(t,end,true));if(_listOpenCancel===end)_listOpenCancel=null;};
+  /* looked up now, not at the tap: a re-render in between replaces the layer */
+  const show=()=>{if(!live)return;end();const l=group.hasLayer(item)?item:group.getLayers().find(x=>x[key]===id);if(l)l.openPopup();};
+  /* next task, so every other moveend listener has finished */
+  const settled=()=>{clearTimeout(timer);timer=setTimeout(show,0);};
+  const go=()=>{if(!live)return;clearTimeout(timer);map._stop();map.once('moveend',settled);timer=setTimeout(show,1500);try{move();}catch(e){settled();}};
+  const restart=()=>{clearTimeout(timer);timer=setTimeout(go,0);};
+  _listOpenCancel=end;evs.forEach(t=>box.addEventListener(t,end,{capture:true,passive:true}));
+  /* Leaflet ignores a move made during a zoom animation, so wait for that one to end */
+  if(map._animatingZoom){map.once('moveend',restart);timer=setTimeout(go,1000);}else go();}
 document.getElementById('collapse').onclick=e=>{e.stopPropagation();setCollapsed(!document.getElementById('panel').classList.contains('collapsed'));};
 document.getElementById('phead').onclick=()=>setCollapsed(!document.getElementById('panel').classList.contains('collapsed'));
 
@@ -1439,7 +1456,7 @@ function renderDepths(){depthLayer.clearLayers();const list=document.getElementB
   const LIMIT=120;let shown=0;
   points.forEach(p=>{const z=zoneAt(p.lat,p.lng);const nr=!z&&zoneLookup(p.lat,p.lng).state!=='outside';const hasD=(p.depth!==''&&p.depth!=null);
     const mk=L.circleMarker([p.lat,p.lng],{renderer:depthRenderer,radius:5,weight:1.5,color:zoneNoTake(z)?'#ff5d5d':(nr?'#ffb020':'#0b3a59'),fillColor:ctColor(p.depth),fillOpacity:.92}).addTo(depthLayer);
-    mk.bindTooltip(hasD?(p.depth+' m'):'•',{direction:'top',className:'ct-tip'});
+    mk._ptId=p.id;mk.bindTooltip(hasD?(p.depth+' m'):'•',{direction:'top',className:'ct-tip'});
     mk.bindPopup(depthPopup(p,z),{maxWidth:280,minWidth:230});
     if(shown<LIMIT){shown++;
       const row=document.createElement('div');row.className='dp-item';const s=z?(STYLES[z.zt]||{}):{};
@@ -1447,7 +1464,7 @@ function renderDepths(){depthLayer.clearLayers();const list=document.getElementB
         +(z?`<span class="z" style="color:${s.stroke};border-color:${s.stroke}">${z.zt}</span>`:nr?`<span class="z" style="color:#ffb020;border-color:#ffb020">?</span>`:`<span class="z" style="color:#8aa3b0;border-color:#8aa3b0">—</span>`)
         +`<button class="x" data-id="${p.id}">✕</button>`;
       row.querySelector('.x').onclick=()=>{removePt(p.id);};
-      row.querySelector('.n').onclick=()=>{map.setView([p.lat,p.lng],17);mk.openPopup();};
+      row.querySelector('.n').onclick=()=>openFromList(depthLayer,mk,'_ptId',p.id,()=>map.setView([p.lat,p.lng],17));
       list.appendChild(row);}
   });
   if(points.length>LIMIT){const more=document.createElement('div');more.className='dp-item';more.style.opacity='.7';more.innerHTML='<span class="n">…and '+(points.length-LIMIT)+' more (list capped for speed — all still show on the map)</span>';list.appendChild(more);}
@@ -1672,7 +1689,7 @@ function renderSpots(){spotLayer.clearLayers();const list=document.getElementByI
       +(z?'<span class="z" style="color:'+st.stroke+';border-color:'+st.stroke+'">'+z.zt+'</span>':'<span class="z" style="color:#8aa3b0;border-color:#8aa3b0">\u2014</span>')
       +'<button class="x" data-id="'+s.id+'">\u2715</button>';
     row.querySelector('.x').onclick=()=>{if(confirm('Delete this spot and its '+n+' catch record(s)?')){spots=spots.filter(x=>x.id!==s.id);saveSpots();renderSpots();}};
-    row.querySelector('.n').onclick=()=>{const mk=mkById[s.id];map.setView([s.lat,s.lng],16);if(mk)mk.openPopup();};
+    row.querySelector('.n').onclick=()=>openFromList(spotLayer,mkById[s.id],'_spotId',s.id,()=>map.setView([s.lat,s.lng],16));
     list.appendChild(row);});
   document.getElementById('sp-count').textContent=(spotSpecies.size?(arr.length+'/'+spots.length):spots.length);}
 function openSpotSheet(s){s=s||{};
@@ -1997,14 +2014,14 @@ function txPopup(t){return '<div class="pop"><h2>'+(t.name||'Slope line')+'</h2>
 function renameTx(id){const t=transects.find(x=>x.id===id);if(!t)return;
   openSheet('Rename slope line',fld('Name','<input id="tx-name" class="fin" value="'+esc(t.name||'')+'">'),function(){const v=val('tx-name');t.name=v||t.name;saveTx();renderTx();});}
 function renderTx(){txLayer.clearLayers();const list=document.getElementById('sl-list');if(list)list.innerHTML='';
-  transects.forEach(t=>{const g=L.featureGroup().addTo(txLayer);drawSegments(g,t.verts,true);
+  transects.forEach(t=>{const g=L.featureGroup().addTo(txLayer);g._txId=t.id;drawSegments(g,t.verts,true);
     g.bindPopup(txPopup(t),{maxWidth:280,minWidth:250});
     if(list){let len=0;for(let i=1;i<t.verts.length;i++)len+=map.distance([t.verts[i-1].lat,t.verts[i-1].lng],[t.verts[i].lat,t.verts[i].lng]);
       const row=document.createElement('div');row.className='dp-item';
       row.innerHTML='<span class="d" style="color:#9be3b4">'+t.verts.length+'\u2022</span><span class="n">'+(t.name||'Slope line')+'</span><span class="z" style="color:#8aa3b0;border-color:#8aa3b0">'+Math.round(len)+'m</span><button class="e" data-id="'+t.id+'">\u270e</button><button class="x" data-id="'+t.id+'">\u2715</button>';
       row.querySelector('.x').onclick=()=>{if(!confirm('Delete this slope line?'))return;transects=transects.filter(x=>x.id!==t.id);saveTx();renderTx();};
       row.querySelector('.e').onclick=()=>renameTx(t.id);
-      row.querySelector('.n').onclick=()=>{map.fitBounds(g.getBounds().pad(0.4));g.openPopup();};
+      row.querySelector('.n').onclick=()=>openFromList(txLayer,g,'_txId',t.id,()=>map.fitBounds(g.getBounds().pad(0.4)));
       list.appendChild(row);}});
   const c=document.getElementById('sl-count');if(c)c.textContent=transects.length;}
 map.on('popupopen',e=>{const root=e.popup._contentNode;if(!root)return;const d=root.querySelector('[data-txdel]');
@@ -3414,13 +3431,13 @@ function wkSay(t){const e=document.getElementById('wk-readout');if(e)e.innerHTML
 function renameWalk(id){const w=walks.find(x=>x.id===id);if(!w)return;
   openSheet('Rename walk',fld('Name','<input id="wk-name" class="fin" value="'+esc(w.name||'')+'">'),function(){const v=val('wk-name');w.name=v||w.name;saveWalks();renderWalks();});}
 function renderWalks(){walkLayer.clearLayers();const list=document.getElementById('wk-list');if(list)list.innerHTML='';
-  walks.forEach(w=>{const pl=L.polyline(w.pts,{renderer:walkRenderer,color:'#a78bfa',weight:4,opacity:.92,dashArray:'1,7',lineCap:'round'}).addTo(walkLayer);
+  walks.forEach(w=>{const pl=L.polyline(w.pts,{renderer:walkRenderer,color:'#a78bfa',weight:4,opacity:.92,dashArray:'1,7',lineCap:'round'}).addTo(walkLayer);pl._wkId=w.id;
     pl.bindPopup('<div class="pop"><h2>'+(w.name||'Walk').replace(/[<>]/g,'')+'</h2><div class="kv">'+fmtLen(walkLen(w.pts))+' \u00b7 '+w.pts.length+' pts<br>'+new Date(w.date).toLocaleString('en-AU')+'</div><button class="del" data-wkdel="'+w.id+'">Delete walk</button></div>',{maxWidth:240});
     if(list){const row=document.createElement('div');row.className='dp-item';
       row.innerHTML='<span class="d" style="color:#c4b5fd">'+fmtLen(walkLen(w.pts))+'</span><span class="n">'+(w.name||'Walk').replace(/[<>]/g,'')+'</span><button class="e" data-id="'+w.id+'">\u270e</button><button class="x" data-id="'+w.id+'">\u2715</button>';
       row.querySelector('.x').onclick=()=>{if(!confirm('Delete this walk?'))return;walks=walks.filter(x=>x.id!==w.id);saveWalks();renderWalks();};
       row.querySelector('.e').onclick=()=>renameWalk(w.id);
-      row.querySelector('.n').onclick=()=>{try{map.fitBounds(pl.getBounds().pad(0.3));}catch(e){}pl.openPopup();};
+      row.querySelector('.n').onclick=()=>openFromList(walkLayer,pl,'_wkId',w.id,()=>map.fitBounds(pl.getBounds().pad(0.3)));
       list.appendChild(row);}});
   const c=document.getElementById('wk-count');if(c)c.textContent=walks.length;}
 map.on('popupopen',e=>{const root=e.popup._contentNode;if(!root)return;const d=root.querySelector('[data-wkdel]');
@@ -3888,7 +3905,7 @@ function renderContours(){ctLayer.clearLayers();const list=document.getElementBy
     if(list){const row=document.createElement('div');row.className='dp-item';
       row.innerHTML='<span class="d" style="color:'+col+'">'+((c.depth!==''&&c.depth!=null)?c.depth+'m':'\u2014')+'</span><span class="n">'+((c.name||'contour').replace(/[<>]/g,''))+'</span><span class="z" style="color:'+col+';border-color:'+col+'">'+c.pts.length+'pt</span><button class="x" data-id="'+c.id+'">\u2715</button>';
       row.querySelector('.x').onclick=()=>{contours=contours.filter(x=>x.id!==c.id);saveCt();renderContours();};
-      row.querySelector('.n').onclick=()=>{map.fitBounds(pl.getBounds().pad(0.25));pl.openPopup();};
+      row.querySelector('.n').onclick=()=>openFromList(ctLayer,pl,'_ctId',c.id,()=>map.fitBounds(pl.getBounds().pad(0.25)));
       list.appendChild(row);}
   });
   const cc=document.getElementById('ct-count');if(cc)cc.textContent=contours.length;if(typeof buildShade==='function')buildShade();}
